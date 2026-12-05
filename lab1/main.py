@@ -11,30 +11,35 @@ def solve(data: dict[str, float]) -> SolveResult:
     epsilon = 10 ** int(accuracy)
 
     def f(t: float, h: float, r_bowl: float = r_bowl, r_hole: float = r_hole, mu: float = mu) -> float:
-        g = 9.8
-        denominator = 2 * r_bowl * h - h ** 2
-        if denominator <= 1e-8:
+        if h <= 0.0:
             return 0.0
-        return - (mu * r_hole ** 2 * math.sqrt(2 * g * h)) / denominator
+        g = 9.8
+        h_safe = max(0.0, h)
+        denominator = 2 * r_bowl * h_safe - h_safe ** 2
+
+        if denominator <= 1e-12:
+            return 0.0
+        return - (mu * r_hole ** 2 * math.sqrt(2 * g * h_safe)) / denominator
 
     g = 9.8
     t_analytic = (1.0 / (mu * (r_hole ** 2) * math.sqrt(2 * g))) * (
                 (4.0 / 3.0) * r_bowl * (h0 ** 1.5) - 0.4 * (h0 ** 2.5))
 
-    t_list, h_list, runge_err = runge_kutt_boundary(f, t0, h0, step, epsilon)
+    t_list, h_list, runge_err, t_numeric = runge_kutt_boundary(f, t0, h0, step, epsilon)
 
     result = SolveResult(
         x_list=t_list,
         y_approximation=h_list,
         x_label='t (секунды)',
         y_label='h(t) (метры)',
-        info_text=(
-            f"Аналитическое время: {t_analytic:.4f} с\n"
-            f"Численное время: {t_list[-1]:.4f} с\n"
-            f"Погрешность времени (Рунге): {runge_err:.2e}"
-        )
     )
 
+    result.info_text = (
+        f"Аналитическое время: {t_analytic:.5f} с\n"
+        f"Численное время (h строго 0): {t_numeric:.5f} с\n"
+        f"Ошибка времени (по Рунге): {runge_err:.2e} с\n"
+        f"Разница с аналитикой: {abs(t_analytic - t_numeric):.2e} с"
+    )
     return result
 
 

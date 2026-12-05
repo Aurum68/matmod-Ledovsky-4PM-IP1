@@ -65,7 +65,7 @@ def __rk_compute_boundary(
     x, y = x0, y0
     step = initial_step
 
-    while y > 1e-8:
+    while y > 0:
         k1 = function(x, y)
         k2 = function(x + step / 2, y + k1 * step / 2)
         k3 = function(x + step / 2, y + k2 * step / 2)
@@ -74,10 +74,29 @@ def __rk_compute_boundary(
         delta_y = step * (k1 + 2 * k2 + 2 * k3 + k4) / 6
 
         if y + delta_y < 0:
-            step /= 2.0
-            if step < 1e-12:
-                break
-            continue
+            step_left = 0.0
+            step_right = step
+
+            for _ in range(50):
+                step_mid = (step_left + step_right) / 2.0
+
+                k1_m = function(x, y)
+                k2_m = function(x + step_mid / 2, y + k1_m * step_mid / 2)
+                k3_m = function(x + step_mid / 2, y + k2_m * step_mid / 2)
+                k4_m = function(x + step_mid, y + k3_m * step_mid)
+
+                delta_y_m = step_mid * (k1_m + 2 * k2_m + 2 * k3_m + k4_m) / 6
+
+                if y + delta_y_m > 0:
+                    step_left = step_mid
+                else:
+                    step_right = step_mid
+
+            x += step_right
+            y = 0.0
+            x_list.append(x)
+            y_list.append(y)
+            break
 
         y += delta_y
         x += step
@@ -94,17 +113,20 @@ def runge_kutt_boundary(
         y0: float,
         step: float,
         eps: float = 1e-6,
-) -> tuple[list[float], list[float], float]:
+) -> tuple[list[float], list[float], float, float]:
     x_prev, y_prev = __rk_compute_boundary(function, x0, y0, step)
 
     while True:
         step /= 2.0
         x_curr, y_curr = __rk_compute_boundary(function, x0, y0, step)
 
-        err = abs(x_curr[-1] - x_prev[-1]) / 15.0
+        t_prev = x_prev[-1]
+        t_curr = x_curr[-1]
+
+        err = abs(t_curr - t_prev) / 15.0
 
         if err < eps:
-            return x_curr, y_curr, err
+            return x_curr, y_curr, err, t_curr
 
         x_prev = x_curr
 
